@@ -4,6 +4,10 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Sagar Vaghela - Resume</title>
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css"
+        />
         <style>
             * {
                 box-sizing: border-box;
@@ -15,7 +19,7 @@
                 padding: 0;
                 width: 100%;
                 height: 100%;
-                background: #1f2937;
+                background: #525659;
                 font-family:
                     system-ui,
                     -apple-system,
@@ -44,44 +48,74 @@
                 flex-direction: column;
                 align-items: center;
                 gap: 12px;
-                padding: 12px 8px 72px;
+                padding: 12px 8px 32px;
                 width: 100%;
                 min-height: 100svh;
+            }
+
+            .page-wrapper {
+                position: relative;
+                width: 100%;
+                max-width: 900px;
+                background: #ffffff;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+                overflow: hidden;
             }
 
             .pdf-page {
                 display: block;
                 width: 100%;
-                max-width: 900px;
                 height: auto;
-                background: #ffffff;
-                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-                border-radius: 4px;
+            }
+
+            .page-wrapper .textLayer {
+                position: absolute;
+                inset: 0;
+                overflow: hidden;
+                line-height: 1;
+                text-size-adjust: none;
+            }
+
+            .page-wrapper .annotationLayer {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+            }
+
+            .page-wrapper .annotationLayer a {
+                position: absolute;
+                pointer-events: auto;
+                display: block;
+                text-decoration: none;
             }
 
             .status {
-                color: #e5e7eb;
+                color: #f3f4f6;
                 font-size: 0.95rem;
                 padding: 2rem 1rem;
                 text-align: center;
             }
 
-            .download-fab {
-                position: fixed;
-                right: 16px;
-                bottom: 16px;
-                z-index: 10;
+            .download-wrap {
+                display: flex;
+                justify-content: center;
+                width: 100%;
+                padding: 8px 0 16px;
+            }
+
+            .download-btn {
                 display: inline-flex;
                 align-items: center;
-                gap: 6px;
-                padding: 10px 16px;
-                border-radius: 9999px;
+                justify-content: center;
+                gap: 8px;
+                padding: 12px 24px;
+                border-radius: 8px;
                 background: #111827;
                 color: #ffffff;
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
                 text-decoration: none;
-                font-size: 0.875rem;
+                font-size: 0.95rem;
                 font-weight: 500;
             }
 
@@ -97,7 +131,7 @@
     </head>
     <body>
         <script>
-            const PDF_URL = "./RESUME - QA - SAGAR VAGHELA.pdf";
+            const PDF_URL = encodeURI("./RESUME - QA - SAGAR VAGHELA.pdf");
             const isMobile =
                 /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
                     navigator.userAgent,
@@ -125,13 +159,6 @@
                 viewer.innerHTML = `<div class="status">Loading resume...</div>`;
                 document.body.appendChild(viewer);
 
-                const downloadBtn = document.createElement("a");
-                downloadBtn.className = "download-fab";
-                downloadBtn.href = PDF_URL;
-                downloadBtn.download = "RESUME - QA - SAGAR VAGHELA.pdf";
-                downloadBtn.textContent = "Download PDF";
-                document.body.appendChild(downloadBtn);
-
                 const script = document.createElement("script");
                 script.src =
                     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
@@ -148,15 +175,25 @@
                             window.innerWidth - 16,
                             900,
                         );
-                        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+                        const outputScale = Math.min(
+                            Math.max(window.devicePixelRatio || 1, 2),
+                            4,
+                        );
 
                         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                             const page = await pdf.getPage(pageNum);
                             const baseViewport = page.getViewport({ scale: 1 });
                             const cssScale = containerWidth / baseViewport.width;
-                            const renderViewport = page.getViewport({
-                                scale: cssScale * dpr,
+                            const cssViewport = page.getViewport({
+                                scale: cssScale,
                             });
+                            const renderViewport = page.getViewport({
+                                scale: cssScale * outputScale,
+                            });
+
+                            const wrapper = document.createElement("div");
+                            wrapper.className = "page-wrapper";
+                            wrapper.style.setProperty("--scale-factor", cssScale);
 
                             const canvas = document.createElement("canvas");
                             canvas.className = "pdf-page";
@@ -167,14 +204,66 @@
                                 `Resume page ${pageNum}`,
                             );
 
-                            const ctx = canvas.getContext("2d");
-                            viewer.appendChild(canvas);
+                            const textLayerDiv = document.createElement("div");
+                            textLayerDiv.className = "textLayer";
 
+                            const annotationLayerDiv =
+                                document.createElement("div");
+                            annotationLayerDiv.className = "annotationLayer";
+
+                            wrapper.appendChild(canvas);
+                            wrapper.appendChild(textLayerDiv);
+                            wrapper.appendChild(annotationLayerDiv);
+                            viewer.appendChild(wrapper);
+
+                            const ctx = canvas.getContext("2d");
                             await page.render({
                                 canvasContext: ctx,
                                 viewport: renderViewport,
                             }).promise;
+
+                            const textContent = await page.getTextContent();
+                            await pdfjsLib.renderTextLayer({
+                                textContentSource: textContent,
+                                container: textLayerDiv,
+                                viewport: cssViewport,
+                                textDivs: [],
+                            }).promise;
+
+                            const annotations = await page.getAnnotations();
+                            for (const ann of annotations) {
+                                if (ann.subtype === "Link" && ann.url) {
+                                    const rect =
+                                        cssViewport.convertToViewportRectangle(
+                                            ann.rect,
+                                        );
+                                    const left = Math.min(rect[0], rect[2]);
+                                    const top = Math.min(rect[1], rect[3]);
+                                    const width = Math.abs(rect[2] - rect[0]);
+                                    const height = Math.abs(rect[3] - rect[1]);
+
+                                    const link = document.createElement("a");
+                                    link.href = ann.url;
+                                    link.target = "_blank";
+                                    link.rel = "noopener noreferrer";
+                                    link.style.left = `${(left / cssViewport.width) * 100}%`;
+                                    link.style.top = `${(top / cssViewport.height) * 100}%`;
+                                    link.style.width = `${(width / cssViewport.width) * 100}%`;
+                                    link.style.height = `${(height / cssViewport.height) * 100}%`;
+                                    annotationLayerDiv.appendChild(link);
+                                }
+                            }
                         }
+
+                        const downloadWrap = document.createElement("div");
+                        downloadWrap.className = "download-wrap";
+                        const downloadBtn = document.createElement("a");
+                        downloadBtn.className = "download-btn";
+                        downloadBtn.href = PDF_URL;
+                        downloadBtn.download = "RESUME - QA - SAGAR VAGHELA.pdf";
+                        downloadBtn.textContent = "Download PDF";
+                        downloadWrap.appendChild(downloadBtn);
+                        viewer.appendChild(downloadWrap);
                     } catch (err) {
                         viewer.innerHTML = `
                             <p class="fallback">

@@ -5,13 +5,31 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Sagar Vaghela - Resume</title>
         <style>
+            * {
+                box-sizing: border-box;
+            }
+
             html,
             body {
                 margin: 0;
                 padding: 0;
                 width: 100%;
                 height: 100%;
+                background: #1f2937;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    sans-serif;
+            }
+
+            body.desktop-mode {
                 overflow: hidden;
+            }
+
+            body.mobile-mode {
+                overflow-y: auto;
+                overflow-x: hidden;
+                -webkit-overflow-scrolling: touch;
             }
 
             .pdf-frame {
@@ -21,23 +39,167 @@
                 border: 0;
             }
 
+            .mobile-viewer {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 8px 72px;
+                width: 100%;
+                min-height: 100svh;
+            }
+
+            .pdf-page {
+                display: block;
+                width: 100%;
+                max-width: 900px;
+                height: auto;
+                background: #ffffff;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+                border-radius: 4px;
+            }
+
+            .status {
+                color: #e5e7eb;
+                font-size: 0.95rem;
+                padding: 2rem 1rem;
+                text-align: center;
+            }
+
+            .download-fab {
+                position: fixed;
+                right: 16px;
+                bottom: 16px;
+                z-index: 10;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 10px 16px;
+                border-radius: 9999px;
+                background: #111827;
+                color: #ffffff;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+                text-decoration: none;
+                font-size: 0.875rem;
+                font-weight: 500;
+            }
+
             .fallback {
                 padding: 1.5rem;
-                font-family:
-                    system-ui,
-                    -apple-system,
-                    sans-serif;
+                color: #f9fafb;
+            }
+
+            .fallback a {
+                color: #93c5fd;
             }
         </style>
     </head>
     <body>
-        <object class="pdf-frame" data="./RESUME - QA - SAGAR VAGHELA.pdf" type="application/pdf" aria-label="Sagar Vaghela Resume PDF">
-            <iframe class="pdf-frame" src="./RESUME - QA - SAGAR VAGHELA.pdf" title="Sagar Vaghela Resume PDF">
-                <p class="fallback">
-                    Unable to display PDF inline.
-                    <a href="./RESUME - QA - SAGAR VAGHELA.pdf">Open Resume PDF</a>
-                </p>
-            </iframe>
-        </object>
+        <script>
+            const PDF_URL = "./RESUME - QA - SAGAR VAGHELA.pdf";
+            const isMobile =
+                /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+                    navigator.userAgent,
+                ) ||
+                (navigator.maxTouchPoints > 1 &&
+                    window.matchMedia("(pointer: coarse)").matches);
+
+            if (!isMobile) {
+                document.body.classList.add("desktop-mode");
+                document.body.innerHTML = `
+                    <object class="pdf-frame" data="${PDF_URL}" type="application/pdf" aria-label="Sagar Vaghela Resume PDF">
+                        <iframe class="pdf-frame" src="${PDF_URL}" title="Sagar Vaghela Resume PDF">
+                            <p class="fallback">
+                                Unable to display PDF inline.
+                                <a href="${PDF_URL}">Open Resume PDF</a>
+                            </p>
+                        </iframe>
+                    </object>
+                `;
+            } else {
+                document.body.classList.add("mobile-mode");
+
+                const viewer = document.createElement("main");
+                viewer.className = "mobile-viewer";
+                viewer.innerHTML = `<div class="status">Loading resume...</div>`;
+                document.body.appendChild(viewer);
+
+                const downloadBtn = document.createElement("a");
+                downloadBtn.className = "download-fab";
+                downloadBtn.href = PDF_URL;
+                downloadBtn.download = "RESUME - QA - SAGAR VAGHELA.pdf";
+                downloadBtn.textContent = "Download PDF";
+                document.body.appendChild(downloadBtn);
+
+                const script = document.createElement("script");
+                script.src =
+                    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+                script.onload = async () => {
+                    try {
+                        const pdfjsLib = window["pdfjs-dist/build/pdf"];
+                        pdfjsLib.GlobalWorkerOptions.workerSrc =
+                            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+                        const pdf = await pdfjsLib.getDocument(PDF_URL).promise;
+                        viewer.innerHTML = "";
+
+                        const containerWidth = Math.min(
+                            window.innerWidth - 16,
+                            900,
+                        );
+                        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+                        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                            const page = await pdf.getPage(pageNum);
+                            const baseViewport = page.getViewport({ scale: 1 });
+                            const cssScale = containerWidth / baseViewport.width;
+                            const renderViewport = page.getViewport({
+                                scale: cssScale * dpr,
+                            });
+
+                            const canvas = document.createElement("canvas");
+                            canvas.className = "pdf-page";
+                            canvas.width = Math.floor(renderViewport.width);
+                            canvas.height = Math.floor(renderViewport.height);
+                            canvas.setAttribute(
+                                "aria-label",
+                                `Resume page ${pageNum}`,
+                            );
+
+                            const ctx = canvas.getContext("2d");
+                            viewer.appendChild(canvas);
+
+                            await page.render({
+                                canvasContext: ctx,
+                                viewport: renderViewport,
+                            }).promise;
+                        }
+                    } catch (err) {
+                        viewer.innerHTML = `
+                            <p class="fallback">
+                                Unable to render resume inline.
+                                <a href="${PDF_URL}">Open Resume PDF</a>
+                            </p>
+                        `;
+                    }
+                };
+                script.onerror = () => {
+                    viewer.innerHTML = `
+                        <p class="fallback">
+                            Unable to load PDF viewer.
+                            <a href="${PDF_URL}">Open Resume PDF</a>
+                        </p>
+                    `;
+                };
+                document.head.appendChild(script);
+            }
+        </script>
+        <noscript>
+            <p class="fallback">
+                JavaScript is disabled.
+                <a href="./RESUME - QA - SAGAR VAGHELA.pdf">Open Resume PDF</a>
+            </p>
+        </noscript>
     </body>
 </html>
